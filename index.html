@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACET College Help Desk</title>
+<style>
+:root{--navy:#12345a;--blue:#1769aa;--student:#1769aa;--admin:#6b3fa0;--bg:#f3f6fb;--ink:#172334}
+*{box-sizing:border-box}body{margin:0;font:15px Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0}main{max-width:1100px;margin:24px auto;padding:0 16px}
+.panel{background:white;border-radius:12px;padding:22px;box-shadow:0 3px 16px #152b4410;margin-bottom:18px}
+h2{margin-top:0}input,select,textarea,button{font:inherit;padding:11px;border:1px solid #ccd5e0;border-radius:7px;width:100%;margin:5px 0}
+button{background:var(--blue);color:white;border:0;cursor:pointer;font-weight:600}button.secondary{background:#e8eef5;color:#24364b}button.danger{background:#b72d3b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.hidden{display:none!important}.muted{color:#66758a;font-size:13px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}.tabs button{width:auto}.studentTheme{--blue:var(--student)}.adminTheme{--blue:var(--admin)}
+.item{border:1px solid #e0e6ee;padding:12px;border-radius:8px;margin:8px 0;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.item small{display:block;color:#68778b;margin-top:4px}.pill{padding:4px 9px;border-radius:20px;background:#e8eef5;font-size:12px}.pill.pending{background:#fff1cb}.pill.approved{background:#d9f4e4}
+#notice{padding:10px;border-radius:7px;margin:10px 0;background:#e7f3ff;color:#154c7b}.receipt{border:3px double #555;padding:24px;max-width:650px;margin:12px auto;background:white;text-align:center}.stamp{border:3px solid #28734a;border-radius:50%;width:125px;height:125px;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;color:#28734a;font-size:12px;transform:rotate(-8deg);padding:10px}
+@media print{header,#auth,#app,.noPrint{display:none!important}#printArea{display:block!important}.receipt{box-shadow:none}}
+</style></head>
+<body>
+<header><h1>ADITYA COLLEGE OF ENGINEERING AND TECHNOLOGY</h1><span>College Help Desk · ADYVERSE</span></header>
+<main>
+<div id="auth" class="panel">
+<h2>Welcome to ADYVERSE</h2><p class="muted">Choose your portal. Student and staff access are separated.</p>
+<div class="tabs"><button onclick="showAuth('student')">Student Login</button><button style="background:#6b3fa0" onclick="showAuth('admin')">Admin Login</button><button class="secondary" onclick="showAuth('register')">Student Registration</button></div>
+<div id="authForm"></div><div id="notice" class="hidden"></div>
+</div>
+<div id="app" class="hidden"><div class="panel"><div class="tabs" id="tabs"></div><div id="view"></div></div><button class="secondary" onclick="logout()">Log out</button></div>
+<div id="printArea" class="hidden"></div>
+</main>
+<script>
+const ADMIN_ID="adityastaff", ADMIN_PASSWORD="Aditya@9110";
+const branches=["CSE","AI","AIML","AI,DS","DS","ECE","ISE"];
+let db=JSON.parse(localStorage.getItem("acet_demo_db")||'{"students":[],"docs":[],"payments":[],"complaints":[]}');
+let user=null,role=null,sectionView="Home";
+function save(){localStorage.setItem("acet_demo_db",JSON.stringify(db))}
+function msg(t){let n=document.getElementById("notice");n.textContent=t;n.classList.remove("hidden")}
+function showAuth(which){role=which;let f=document.getElementById("authForm");document.getElementById("notice").classList.add("hidden");
+if(which==="student") f.innerHTML=`<h3>Student Login</h3><form onsubmit="studentLogin(event)"><input id="loginUSN" placeholder="USN" required><input id="loginPass" type="password" placeholder="Password" required><button>Login</button></form><button class="secondary" onclick="forgot()">Forgot password?</button>`;
+else if(which==="admin")f.innerHTML=`<h3 style="color:#6b3fa0">Admin Login</h3><form onsubmit="adminLogin(event)"><input id="adminId" placeholder="Admin ID" required><input id="adminPass" type="password" placeholder="Staff secret password" required><button style="background:#6b3fa0">Admin Login</button></form><p class="muted">Demo credentials are configured in app.js. Replace with secure server authentication before deployment.</p>`;
+else f.innerHTML=`<h3>Student Registration</h3><form onsubmit="register(event)"><div class="grid"><input id="rName" placeholder="Full name" required><input id="rPhone" placeholder="Phone number" required><input id="rUSN" placeholder="USN" required><select id="rBranch" required><option value="">Select branch</option>${branches.map(x=>`<option>${x}</option>`).join("")}</select><select id="rYear" required><option value="">Course year</option><option>1</option><option>2</option><option>3</option><option>4</option></select><select id="rSection" required><option value="">Section</option>${["A","B","C","D","E","F"].map(x=>`<option>${x}</option>`).join("")}</select><input id="rPass" type="password" placeholder="Create password" required></div><button>Create student account</button></form>`;
+}
+function register(e){e.preventDefault();let usn=rUSN.value.trim().toUpperCase();if(db.students.some(s=>s.usn===usn))return msg("This USN is already registered.");db.students.push({name:rName.value,phone:rPhone.value,usn,branch:rBranch.value,year:rYear.value,section:rSection.value,password:rPass.value});save();msg("Registration successful. Please log in.");showAuth("student")}
+function studentLogin(e){e.preventDefault();let s=db.students.find(x=>x.usn===loginUSN.value.trim().toUpperCase()&&x.password===loginPass.value);if(!s)return msg("Invalid USN or password.");user=s;role="student";openApp()}
+function adminLogin(e){e.preventDefault();if(adminId.value===ADMIN_ID&&adminPass.value===ADMIN_PASSWORD){user={name:"Staff Admin"};role="admin";openApp()}else msg("Invalid admin credentials.")}
+function forgot(){let usn=prompt("Enter your USN");let s=db.students.find(x=>x.usn===String(usn||"").toUpperCase());if(!s)return msg("USN not found.");let p=prompt("Enter a new password");if(!p)return; s.password=p;save();msg("Password changed. Please log in.");}
+function logout(){user=null;role=null;document.getElementById("app").classList.add("hidden");document.getElementById("auth").classList.remove("hidden");showAuth("student")}
+function openApp(){document.getElementById("auth").classList.add("hidden");document.getElementById("app").classList.remove("hidden");document.getElementById("app").className=role==="admin"?"adminTheme":"studentTheme";let names=role==="admin"?["Dashboard","Students","Documents","Payments","Complaints"]:["Home","Documents","Fee Payments","My Receipts","Complaints","My Profile"];document.getElementById("tabs").innerHTML=names.map(n=>`<button onclick="go('${n}')">${n}</button>`).join("");go(names[0])}
+function go(n){sectionView=n;let v=document.getElementById("view");if(role==="student"){
+if(n==="Home")v.innerHTML=`<h2>Hello, ${esc(user.name)}</h2><p>Use the search box to find notes, question papers, assignments and important questions.</p><input id="search" placeholder="Search documents..." oninput="renderDocs()"><div id="docsList"></div>`;
+if(n==="Documents")v.innerHTML=`<h2>Learning Resources</h2><input id="search" placeholder="Search notes, papers, assignments..." oninput="renderDocs()"><div id="docsList"></div>`;
+if(n==="Fee Payments")v.innerHTML=`<h2>Submit fee payment</h2><p class="muted">Up to 10 submissions per academic year. Attach payment proof for office verification.</p><form onsubmit="submitPayment(event)"><input id="feeAmount" type="number" min="1" placeholder="Amount (₹)" required><input id="feeRef" placeholder="Transaction/reference number" required><input id="feeYear" placeholder="Academic year (e.g. 2026-27)" required><label>Upload payment screenshot</label><input id="feeImage" type="file" accept="image/*" required><button>Submit for verification</button></form><div id="myPayments"></div>`;
+if(n==="My Receipts")v.innerHTML=`<h2>My receipts</h2><div id="myReceipts"></div>`;
+if(n==="Complaints")v.innerHTML=`<h2>Raise an enquiry or complaint</h2><form onsubmit="complaint(event)"><input id="cTitle" placeholder="Subject" required><textarea id="cText" placeholder="Describe your enquiry" required></textarea><button>Submit</button></form><div id="myComplaints"></div>`;
+if(n==="My Profile")v.innerHTML=`<h2>My Profile</h2><p>Name: ${esc(user.name)}</p><p>USN: ${esc(user.usn)}</p><p>Phone: ${esc(user.phone)}</p><p>Branch: ${esc(user.branch)}</p><p>Year: ${esc(user.year)} · Section ${esc(user.section)}</p>`;
+if(n==="Home"||n==="Documents")renderDocs();if(n==="Fee Payments")renderMyPayments();if(n==="My Receipts")renderReceipts();if(n==="Complaints")renderMyComplaints();
+}else{
+if(n==="Dashboard")v.innerHTML=`<h2>Admin Dashboard</h2><div class="grid"><div class="item">Registered students: <b>${db.students.length}</b></div><div class="item">Payment submissions: <b>${db.payments.length}</b></div><div class="item">Pending payments: <b>${db.payments.filter(p=>p.status==="Pending").length}</b></div><div class="item">Complaints: <b>${db.complaints.length}</b></div></div><p class="muted">Logged-in member count in this demo is limited to this browser session. Use server sessions for real-time counts.</p>`;
+if(n==="Students")v.innerHTML=`<h2>Student profiles</h2><input id="studentSearch" placeholder="Search name or USN" oninput="renderStudents()"><div id="studentsList"></div>`;
+if(n==="Documents")v.innerHTML=`<h2>Upload learning resource</h2><form onsubmit="addDoc(event)"><input id="dTitle" placeholder="Document title" required><select id="dType"><option>Notes</option><option>Previous Year Question Paper</option><option>Important Questions</option><option>Assignment</option><option>Notice</option></select><input id="dCourse" placeholder="Branch (or All)" value="All"><input id="dYear" placeholder="Year (or All)" value="All"><input id="dFile" type="file" accept=".pdf,image/*" required><button>Upload document</button></form><div id="adminDocs"></div>`;
+if(n==="Payments")v.innerHTML=`<h2>Payment verification</h2><div id="adminPayments"></div>`;
+if(n==="Complaints")v.innerHTML=`<h2>Student enquiries</h2><div id="adminComplaints"></div>`;
+if(n==="Students")renderStudents();if(n==="Documents")renderAdminDocs();if(n==="Payments")renderAdminPayments();if(n==="Complaints")renderAdminComplaints();
+}}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderDocs(){let q=(document.getElementById("search")?.value||"").toLowerCase();let list=db.docs.filter(d=>(d.title+" "+d.type+" "+d.branch+" "+d.year).toLowerCase().includes(q));let el=document.getElementById("docsList");if(el)el.innerHTML=list.map(d=>`<div class="item"><div><b>${esc(d.title)}</b><small>${esc(d.type)} · ${esc(d.branch)} · Year ${esc(d.year)}</small></div><a href="${d.data}" download="${esc(d.filename)}">Open / Download</a></div>`).join("")||"<p>No matching documents.</p>"}
+function fileData(file,cb){let r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(file)}
+function addDoc(e){e.preventDefault();let f=dFile.files[0];fileData(f,data=>{db.docs.push({id:Date.now(),title:dTitle.value,type:dType.value,branch:dCourse.value||"All",year:dYear.value||"All",filename:f.name,data});save();go("Documents")})}
+function renderAdminDocs(){let el=document.getElementById("adminDocs");el.innerHTML=db.docs.map(d=>`<div class="item">${esc(d.title)} <button class="danger" style="width:auto" onclick="delDoc(${d.id})">Delete</button></div>`).join("")||"No documents uploaded."}
+function delDoc(id){db.docs=db.docs.filter(d=>d.id!==id);save();renderAdminDocs()}
+function submitPayment(e){e.preventDefault();let mine=db.payments.filter(p=>p.usn===user.usn&&p.year===feeYear.value);if(mine.length>=10)return alert("Maximum 10 payment submissions for this academic year reached.");let f=feeImage.files[0];fileData(f,data=>{db.payments.push({id:Date.now(),usn:user.usn,name:user.name,amount:feeAmount.value,ref:feeRef.value,year:feeYear.value,image:data,filename:f.name,status:"Pending",receipt:null});save();alert("Payment submitted for office verification.");renderMyPayments()})}
+function renderMyPayments(){let el=document.getElementById("myPayments");if(el)el.innerHTML=db.payments.filter(p=>p.usn===user.usn).map(p=>`<div class="item"><div>₹${esc(p.amount)} · ${esc(p.year)}<small>Ref: ${esc(p.ref)}</small></div><span class="pill ${p.status==="Approved"?"approved":"pending"}">${p.status}</span></div>`).join("")}
+function renderAdminPayments(){let el=document.getElementById("adminPayments");el.innerHTML=db.payments.map(p=>`<div class="item"><div><b>${esc(p.name)} (${esc(p.usn)})</b><small>₹${esc(p.amount)} · ${esc(p.year)} · Ref ${esc(p.ref)} · ${p.status}</small><a href="${p.image}" target="_blank">View proof</a></div><div><button style="width:auto" onclick="verify(${p.id},'Approved')">Approve & issue receipt</button><button class="danger" style="width:auto" onclick="verify(${p.id},'Rejected')">Reject</button></div></div>`).join("")||"No payments submitted."}
+function verify(id,status){let p=db.payments.find(x=>x.id===id);p.status=status;if(status==="Approved")p.receipt="ACET-"+p.id;save();renderAdminPayments()}
+function renderReceipts(){let el=document.getElementById("myReceipts");let a=db.payments.filter(p=>p.usn===user.usn&&p.status==="Approved");el.innerHTML=a.map(p=>`<div class="item"><div>Receipt ${p.receipt} · ₹${p.amount}<small>${p.year}</small></div><button style="width:auto" onclick="printReceipt(${p.id})">View / Print</button></div>`).join("")||"No approved receipts yet."}
+function printReceipt(id){let p=db.payments.find(x=>x.id===id);let area=document.getElementById("printArea");area.classList.remove("hidden");area.innerHTML=`<div class="receipt"><h2>ADITYA COLLEGE OF ENGINEERING AND TECHNOLOGY</h2><p>ACET Kamakshipura 560089</p><h3>FEE PAID RECEIPT</h3><p>Receipt No: ${esc(p.receipt)}</p><hr><p>Student: ${esc(p.name)} · USN: ${esc(p.usn)}</p><p>Academic Year: ${esc(p.year)}</p><h2>Amount Paid: ₹${esc(p.amount)}</h2><p>Transaction Ref: ${esc(p.ref)}</p><div class="stamp">ACET<br>KAMAKSHIPURA<br>560089<br>COLLEGE SEAL</div><p>Office verification: Approved</p><p class="muted">Demo receipt. A real digital signature and official stamp must be applied by the college.</p></div><button class="noPrint" onclick="window.print()">Print / Save as PDF</button><button class="noPrint secondary" onclick="document.getElementById('printArea').classList.add('hidden')">Close</button>`;area.scrollIntoView()}
+function complaint(e){e.preventDefault();db.complaints.push({id:Date.now(),usn:user.usn,name:user.name,title:cTitle.value,text:cText.value,status:"Open",reply:""});save();alert("Enquiry submitted.");renderMyComplaints()}
+function renderMyComplaints(){let el=document.getElementById("myComplaints");el.innerHTML=db.complaints.filter(c=>c.usn===user.usn).map(c=>`<div class="item"><div><b>${esc(c.title)}</b><small>${esc(c.text)} · Status: ${esc(c.status)} ${c.reply? "· Reply: "+esc(c.reply):""}</small></div></div>`).join("")}
+function renderAdminComplaints(){let el=document.getElementById("adminComplaints");el.innerHTML=db.complaints.map(c=>`<div class="item"><div><b>${esc(c.title)} — ${esc(c.name)} (${esc(c.usn)})</b><small>${esc(c.text)}</small><input id="reply${c.id}" placeholder="Admin reply" value="${esc(c.reply)}"></div><div><button style="width:auto" onclick="replyComplaint(${c.id})">Save reply</button><button class="secondary" style="width:auto" onclick="closeComplaint(${c.id})">Mark resolved</button></div></div>`).join("")||"No enquiries."}
+function replyComplaint(id){let c=db.complaints.find(x=>x.id===id);c.reply=document.getElementById("reply"+id).value;save();renderAdminComplaints()}
+function closeComplaint(id){let c=db.complaints.find(x=>x.id===id);c.status="Resolved";save();renderAdminComplaints()}
+function renderStudents(){let q=(document.getElementById("studentSearch")?.value||"").toLowerCase();document.getElementById("studentsList").innerHTML=db.students.filter(s=>(s.name+s.usn).toLowerCase().includes(q)).map(s=>`<div class="item"><div><b>${esc(s.name)} (${esc(s.usn)})</b><small>${esc(s.phone)} · ${esc(s.branch)} · Year ${esc(s.year)} · Section ${esc(s.section)}</small></div><button class="danger" style="width:auto" onclick="deleteStudent('${s.usn}')">Delete</button></div>`).join("")||"No students found."}
+function deleteStudent(usn){if(confirm("Delete this student account?")){db.students=db.students.filter(s=>s.usn!==usn);save();renderStudents()}}
+showAuth("student");
+</script></body></html>
